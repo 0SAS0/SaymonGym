@@ -2,14 +2,16 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 vi.mock('./speech.js', () => ({ speak: vi.fn(() => Promise.resolve(true)), voiceOpts: S => ({ rate: S?.speechRate === 'fast' ? 1.25 : 1, pitch: 1, voice: '' }) }))
 const { speak } = await import('./speech.js')
-const { nextSetAfter, setCueText, restStartText, cues, bindCueState, cuesOn, sampleCue } = await import('./spoken-cues.js')
+const { nextSetAfter, setCueText, restStartText, cues, bindCueState, cuesOn, sampleCue,
+  _setClipPlayer, _resetCueQueue, isLastSet, speechMs } = await import('./spoken-cues.js')
+const { _resetPicks } = await import('./voice-styles.js')
 
 const BENCH = '0025', SQUAT = '0043'
 const set = (w, r, done = false, extra = {}) => ({ w, r, done, ...extra })
 const entry = (id, sets, target = { mode: 'reps' }, extra = {}) => ({ id, target, sets, ...extra })
 const S = (entries, extra = {}) => ({ unit: 'kg', spokenCues: true, active: { cur: 0, entries }, ...extra })
 
-afterEach(() => { speak.mockClear(); bindCueState(null) })
+afterEach(() => { speak.mockClear(); bindCueState(null); _resetCueQueue(); _resetPicks(); vi.useRealTimers() })
 
 describe('what comes next after a rest', () => {
   test('the same exercise, then the next one down the list', () => {
@@ -80,10 +82,7 @@ describe('the moments', () => {
   })
 })
 
-const { _setClipPlayer, _resetCueQueue, isLastSet, speechMs } = await import('./spoken-cues.js')
-const { _resetPicks } = await import('./voice-styles.js')
 describe('styles, the last set, records and clips (v1.4.5 Voice)', () => {
-  afterEach(() => { _resetCueQueue(); _resetPicks(); vi.useRealTimers() })
   const two = () => S([entry(BENCH, [set(80, 8, true), set(80, 8), set(80, 8)])])
 
   test('the last work set of an exercise', () => {

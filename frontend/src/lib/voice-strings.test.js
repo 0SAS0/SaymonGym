@@ -8,6 +8,8 @@ import { LPROJ, PAGE_LOCALE, PHRASES, STRINGS, ANDROID } from '../../ios/ci/voic
 // which shows the phrases in the page's language (src/locales).
 const root = join(import.meta.dirname, '..', '..')
 const swift = readFileSync(join(root, 'ios/App/App/VoiceIntents.swift'), 'utf8')
+const info = readFileSync(join(root, 'ios/App/App/Info.plist'), 'utf8')
+const appName = info.match(/<key>CFBundleDisplayName<\/key>\s*<string>([^<]+)<\/string>/)?.[1]
 const lproj = (lang, file) => readFileSync(join(root, 'ios/App/App', `${lang}.lproj`, file), 'utf8')
 const unq = s => s.replace(/\\"/g, '"')
 
@@ -51,11 +53,12 @@ describe('Settings → Siri & Shortcuts', () => {
   // Loads every locale pack: a few seconds on a busy machine, so its own time limit (as the
   // locale-pack test has).
   it('shows the phrases Siri listens for, in the page’s language', async () => {
+    expect(appName).toBe('SaymonGym')
     for (const lang of LPROJ) {
       const loc = PAGE_LOCALE[lang] || lang
       const { default: pack } = await import(`../locales/${loc}.js`)
       for (const [key, phrase] of Object.entries(rows)) {
-        expect(bare(pack[key]), `${loc} ${key}`).toBe(PHRASES[phrase][lang].replace('{app}', 'openGym'))
+        expect(bare(pack[key]), `${loc} ${key}`).toBe(PHRASES[phrase][lang].replace('{app}', appName))
       }
     }
   }, 30000)

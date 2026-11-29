@@ -96,7 +96,8 @@ function saymonBrand(source, value) {
 
 // Translate a source string; {0},{1}… are replaced with args (also on the English fallback).
 export function t(s, ...args) {
-  let v = saymonBrand(s, dict[s] || s)
+  // Keep the existing locale key, but give the unlocalized QR message correct English.
+  let v = dict[s] || (s === 'That’s not an openGym code: {0}' ? 'That’s not a SaymonGym code: {0}' : s)
   // A plural key (an object of forms, read by tn()) reached through plain t() — a call site
   // that was not moved to tn(). Pick a form rather than crash on replaceAll.
   if (v && typeof v === 'object') {

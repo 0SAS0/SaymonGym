@@ -55,7 +55,7 @@
 :root[data-theme="light"] .brand-lockup-open { color: #12151b; }
 
 #tabbar {
-  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-bottom: max(8px, var(--sab));
   background: rgba(14, 23, 32, .96);
   border-top: 1px solid var(--sep-op);
   -webkit-backdrop-filter: blur(20px) saturate(150%);

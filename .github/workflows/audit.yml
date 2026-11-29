@@ -92,10 +92,6 @@ jobs:
             shift: '+42d'
             shuffle: false
     name: robustness (${{ matrix.name }})
-    # Shuffled order is a report for now: 12 tests in 7 files (2026-10-15) lean on what an
-    # earlier test in their file left behind, mostly state inside the store module that
-    # useStore.setState cannot reset. Listed in the summary; the other conditions must pass.
-    continue-on-error: ${{ matrix.shuffle }}
     env:
       TZ: ${{ matrix.tz }}
       # Property tests (fast-check) try more cases than on a push, and the sync fuzz new seeds.
@@ -127,14 +123,14 @@ jobs:
         working-directory: api
       - name: Frontend suite
         id: fe
-        continue-on-error: true
         working-directory: frontend
         run: |
           LD_PRELOAD="${FAKE_PRELOAD:-}" node -e 'console.log("clock:", new Date().toString())'
           LD_PRELOAD="${FAKE_PRELOAD:-}" npx vitest run ${{ matrix.shuffle && '--sequence.shuffle' || '' }} --reporter=default --reporter=json --outputFile.json=test-results.json
       - name: API suite
         id: api
-        continue-on-error: true
+        # Run both suites even when the frontend suite fails.
+        if: ${{ !cancelled() && (steps.fe.outcome == 'success' || steps.fe.outcome == 'failure') }}
         working-directory: api
         run: >
           LD_PRELOAD="${FAKE_PRELOAD:-}" node --test --test-reporter=spec --test-reporter-destination=stdout

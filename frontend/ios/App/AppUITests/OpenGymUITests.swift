@@ -32,6 +32,13 @@ final class OpenGymUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
 
+    private func firstUnloggedSet() -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND label ENDSWITH %@",
+            "Set ", ": Log set"
+        )).firstMatch
+    }
+
     /**
      * Full Body A from the start picker (components/StartSheets.jsx, #930) that Home's "Choose a
      * different workout" opens: a row for each routine, today's on top, each a button whose label
@@ -156,7 +163,7 @@ final class OpenGymUITests: XCTestCase {
         // A retry (-retry-tests-on-failure) starts where the failed try stopped: the plan loaded
         // and a workout running. Pick up from there instead of looking for the empty home again.
         let finish = app.buttons["Finish"]
-        let resume = app.buttons["Resume"]
+        let resume = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Continue workout")).firstMatch
         if app.buttons["Load starter plan"].waitForExistence(timeout: 5) {
             tap(app.buttons["Load starter plan"], "Load starter plan")
             tap(button(startingWith: "Full Body"), "the Full Body plan")
@@ -169,10 +176,11 @@ final class OpenGymUITests: XCTestCase {
         shot("2-workout")
         // The first set not yet ticked (Set 1 on a first try, the next one on a retry).
         // Pinned by its label, so the retry tap below can never land on the set after it.
-        let open = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@ AND value == %@", "Set ", " done", "0")).firstMatch
+        let open = firstUnloggedSet()
         XCTAssertTrue(open.waitForExistence(timeout: 15), "no unticked set")
-        let tick = app.switches[open.label]
-        tap(tick, open.label)
+        let label = open.label
+        let tick = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        tap(tick, label)
         // The first rest asks for notifications; on a slow simulator the question can take a while.
         let countdown = button(startingWith: "1:")
         let allow = springboard.alerts.buttons["Allow"]
@@ -181,7 +189,7 @@ final class OpenGymUITests: XCTestCase {
             if allow.exists { allow.tap() }
             if countdown.exists { counting = true; break }
             // A tap that did not tick (something moved under it): once more, never on a ticked set.
-            if i == 4, (tick.value as? String) == "0" { tick.tap() }
+            if i == 4, tick.exists { tick.tap() }
             sleep(1)
         }
         if allow.waitForExistence(timeout: 2) { allow.tap() }
@@ -218,12 +226,14 @@ final class OpenGymUITests: XCTestCase {
         app.launchArguments = ["-OpenGymUITestPending"]
         app.launch()
         let finish = app.buttons["Finish"]
-        let resume = app.buttons["Resume"]
+        let resume = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Continue workout")).firstMatch
         let home = app.buttons["Log"].firstMatch
         let local = app.buttons["Use on this device"]
         // One query for any of the four, waited on, rather than four polled every second: on a busy
         // simulator each poll is a whole snapshot of the app, and they ran past XCTest's limit (CI 10-13).
-        let anyScreen = app.buttons.matching(NSPredicate(format: "label IN %@", ["Finish", "Resume", "Log", "Use on this device"])).firstMatch
+        let anyScreen = app.buttons.matching(NSPredicate(
+            format: "label IN %@ OR label CONTAINS %@", ["Finish", "Log", "Use on this device"], "Continue workout"
+        )).firstMatch
         XCTAssertTrue(anyScreen.waitForExistence(timeout: 120), "the app never showed a screen")
         if local.exists { chooseLocal() }
         if !finish.exists && resume.exists { resume.tap() }
@@ -236,7 +246,7 @@ final class OpenGymUITests: XCTestCase {
             }
             tap(app.buttons["Choose a different workout"], "Choose a different workout")
             startFullBodyA()
-            tap(app.switches["Set 1 done"], "Set 1 done")
+            tap(firstUnloggedSet(), "the first unlogged set")
             allowSystemAlert(within: 5)
         }
         tap(finish, "Finish")

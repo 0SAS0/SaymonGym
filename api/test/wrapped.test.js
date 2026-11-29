@@ -50,7 +50,8 @@ test('owed once per user and year, with a workout that year, not switched off, n
 });
 
 test('the push is fixed words and the year: nothing from the profile rides along', () => {
-  assert.deepEqual(wrappedPush('en', 2026), { title: 'Your 2026 in openGym is ready 🎉', body: 'Workouts, records and one very honest personality test. Tap to see your year.', tag: 'wrapped' });
+  assert.deepEqual(wrappedPush('en', 2026), { title: 'Your 2026 in SaymonGym is ready 🎉', body: 'Workouts, records and one very honest personality test. Tap to see your year.', tag: 'wrapped' });
+  assert.equal(wrappedPush('pl', 2026).title, 'Twój rok 2026 w SaymonGym jest gotowy 🎉');
   const de = wrappedPush('de', 2026);
   assert.match(de.title, /2026/);
   assert.notEqual(de.title, wrappedPush('en', 2026).title);
