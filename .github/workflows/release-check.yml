@@ -7,9 +7,15 @@ name: Release check
 on:
   push:
     tags: ['v*']
-    # Changes to the check itself, tried out on a CI branch (prints the table, checks nothing).
-    branches: ['ci-*']
-    paths: ['.github/workflows/release-check.yml', 'scripts/ci/release-check.mjs']
+    branches: [SaymonGym]
+    paths:
+      - '.github/workflows/release-check.yml'
+      - 'scripts/ci/release-check.mjs'
+      - 'CHANGELOG.md'
+      - 'frontend/package.json'
+      - 'api/package.json'
+      - 'frontend/android/app/build.gradle'
+      - 'frontend/ios/App/App.xcodeproj/project.pbxproj'
   workflow_dispatch:
     inputs:
       tag:
@@ -30,12 +36,10 @@ jobs:
           fetch-depth: 0
       - name: Versions agree with the tag
         env:
-          TAG: ${{ github.event.inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
-        run: node scripts/ci/release-check.mjs $TAG
-      # A release of a commit that is not on main would ship code main does not have
-      # (the store branches are merged into main before their release).
-      - name: The tagged commit is on main
+          TAG: ${{ (startsWith(github.ref, 'refs/tags/') && github.ref_name) || inputs.tag || '' }}
+        run: node scripts/ci/release-check.mjs "$TAG"
+      - name: The tagged commit is on SaymonGym
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
-            || { echo "::error::$GITHUB_REF_NAME points at ${GITHUB_SHA::8}, which is not on main"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/SaymonGym \
+            || { echo "::error::$GITHUB_REF_NAME points at ${GITHUB_SHA::8}, which is not on SaymonGym"; exit 1; }

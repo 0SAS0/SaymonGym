@@ -1,5 +1,5 @@
-# The check every change goes through: pull requests, main, the release branches (stores,
-# watch) and ci-* branches. One workflow, one result: the last job, `tests-ok`, is the one to
+# The check for pull requests targeting SaymonGym and pushes to SaymonGym.
+# One workflow, one result: the last job, `tests-ok`, is the one to
 # mark as required in a ruleset. It is green when every job that had something to check passed;
 # jobs with nothing to check (a docs-only change) are skipped, not red, so a required check
 # never hangs waiting for a run that a path filter swallowed.
@@ -14,8 +14,9 @@ name: Tests
 
 on:
   pull_request:
+    branches: [SaymonGym]
   push:
-    branches: [main, stores, watch, 'ci-*']
+    branches: [SaymonGym]
   workflow_dispatch:
 
 permissions:
@@ -50,12 +51,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: f
         with:
-          # A push compares with the commit before it (its own branch), not with main: stores and
-          # watch are hundreds of commits ahead of main, so against main everything "changed" and
-          # every job ran on every push. Pull requests compare with their base, as always.
+          # A push compares with the previous commit, and a PR with its base.
           base: ${{ github.event_name == 'push' && github.ref_name || '' }}
           filters: |
             frontend:
@@ -98,10 +98,19 @@ jobs:
             images:
               - '.github/workflows/test.yml'
               - 'api/Dockerfile'
+              - 'api/.dockerignore'
               - 'api/package*.json'
               - 'api/*.js'
               - 'api/coach/**'
               - 'web/**'
+              - '.dockerignore'
+              - '.env.example'
+              - 'docker-compose.yml'
+              - 'deploy/public/**'
+              - 'frontend/index.html'
+              - 'frontend/src/**'
+              - 'frontend/public/**'
+              - 'frontend/scripts/sw-stamp.mjs'
               - 'frontend/package*.json'
               - 'frontend/vite.config.js'
               - 'mcp/Dockerfile'
@@ -111,11 +120,17 @@ jobs:
               - '.github/workflows/test.yml'
               - 'frontend/android/**'
               - 'frontend/package*.json'
+              - 'frontend/src/**'
+              - 'frontend/public/**'
+              - 'frontend/index.html'
+              - 'frontend/vite.config.js'
               - 'frontend/capacitor.config.json'
               - 'frontend/scripts/check-mobile-bundle.mjs'
               - 'frontend/scripts/check-app-media.mjs'
               - 'scripts/android/**'
               - 'scripts/catalogue/stage-media.mjs'
+              - 'api/coach/core/**'
+              - 'catalogue/media/**'
             catalogue:
               - '.github/workflows/test.yml'
               - 'catalogue/**'
@@ -391,9 +406,8 @@ jobs:
           tags: opengym-api:coach
           cache-from: type=gha,scope=ci-api-coach
           cache-to: type=gha,mode=max,scope=ci-api-coach
-      # No target, exactly like docker-publish.yml: what that workflow ships is whatever stage
-      # is last, and that untargeted image is what every self-hoster pulls as :latest.
-      - name: api, as published
+      # An untargeted build must still use the default image without the AI runtime.
+      - name: api, without an explicit target
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           pull: true
@@ -401,12 +415,13 @@ jobs:
           load: true
           tags: opengym-api:published
           cache-from: type=gha,scope=ci-api
-      - name: web
+      - name: public web
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           pull: true
           context: .
           file: ./web/Dockerfile
+          build-args: INCLUDE_EXERCISE_MEDIA=0
           load: true
           tags: opengym-web:ci
           cache-from: type=gha,scope=ci-web
@@ -421,7 +436,7 @@ jobs:
           cache-from: type=gha,scope=ci-mcp
           cache-to: type=gha,mode=max,scope=ci-mcp
 
-      - name: the image published as :latest has no AI runtime either
+      - name: the untargeted image has no AI runtime either
         run: |
           docker run --rm opengym-api:published node -e \
             'import("@anthropic-ai/claude-agent-sdk").then(()=>{console.error("AI runtime present in the published image -- the last Dockerfile stage is no longer the runtime-free one");process.exit(1)},()=>process.exit(0))'
@@ -492,6 +507,26 @@ jobs:
           # including the fixture provider.
           docker run --rm opengym-api:default id coach
 
+      - name: validate the public stack and exercise-media policy
+        run: |
+          docker run --rm --entrypoint sh opengym-web:ci -ec \
+            'media=/usr/share/nginx/html/exercise-media
+             if [ -d "$media" ]; then
+               file=$(find "$media" -type f -print -quit)
+               test -z "$file"
+             fi'
+          config="$RUNNER_TEMP/saymongym-public.env"
+          cp deploy/public/.env.example "$config"
+          export SAYMONGYM_ENV_FILE="$config"
+          export STATE_DIR="$RUNNER_TEMP/saymongym-public-state"
+          compose() {
+            docker compose --env-file "$config" -f deploy/public/compose.yaml "$@"
+          }
+          compose config --quiet
+          compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          INVITE_ONLY=0 FIRST_USER_ADMIN=1 compose config --quiet
+          INVITE_ONLY=0 FIRST_USER_ADMIN=1 compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
   # The Android app compiles, its JVM unit tests pass, and the phone bundle inside it is the
   # mobile flavour (check-mobile-bundle runs inside build:mobile). Debug and unsigned: signing
   # is the release machine's job (scripts/android/build-release.sh).
@@ -515,8 +550,9 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
         with:
-          # Only main and stores write the Gradle cache; other branches and PRs read it.
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/stores' }}
+          # Only pushes to SaymonGym write the Gradle cache.
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/SaymonGym' }}
+          dependency-graph: disabled
           add-job-summary: on-failure
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: frontend
@@ -593,8 +629,10 @@ jobs:
   # The single required check. Green when every job that ran passed and the others were
   # skipped because nothing they check changed.
   tests-ok:
+    name: tests-ok
     needs: [changes, frontend, api, mcp, catalogue, routines, images, android]
     if: always()
+    permissions: {}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -605,5 +643,14 @@ jobs:
           echo "$RESULTS" | node -e '
             const n = JSON.parse(require("fs").readFileSync(0, "utf8"))
             for (const [k, v] of Object.entries(n)) console.log(k.padEnd(10), v.result)
-            const bad = Object.entries(n).filter(([, v]) => !["success", "skipped"].includes(v.result))
-            if (bad.length) { console.log("::error::" + bad.map(([k, v]) => k + ": " + v.result).join(", ")); process.exit(1) }'
+            const bad = []
+            if (n.changes?.result !== "success") bad.push("changes: " + n.changes?.result)
+            for (const [name, job] of Object.entries(n)) {
+              if (name === "changes") continue
+              const expected = n.changes?.outputs?.[name]
+              if (!["true", "false"].includes(expected) ||
+                  (job.result !== "success" && !(expected === "false" && job.result === "skipped"))) {
+                bad.push(name + ": " + job.result + " (selected: " + expected + ")")
+              }
+            }
+            if (bad.length) { console.log("::error::" + bad.join(", ")); process.exit(1) }'

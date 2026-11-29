@@ -17,14 +17,10 @@
 # api scope, so a leak could push commits but not read variables, tokens or the registry.
 name: Mirror to GitLab
 
-on:
-  push:
-    branches: [main]
-    tags: ['v*']
-  workflow_dispatch:
+# Retained for reference. SaymonGym has no GitLab mirror.
+on: workflow_dispatch
 
-permissions:
-  contents: read
+permissions: {}
 
 # One mirror push at a time, in order; never cancel a running one.
 concurrency:
@@ -33,7 +29,6 @@ concurrency:
 
 jobs:
   mirror:
-    # Forks have neither the secret nor a mirror to push to.
     if: github.repository == 'DuarteSantos8/openGym'
     runs-on: ubuntu-latest
     timeout-minutes: 10

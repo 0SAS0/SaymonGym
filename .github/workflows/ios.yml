@@ -8,9 +8,10 @@ on:
   # Pull requests: when they touch the iOS shell or what goes into it, or when someone puts the
   # `ios` label on one (a change elsewhere that might still matter on the phone).
   pull_request:
+    branches: [SaymonGym]
     types: [opened, synchronize, reopened, labeled]
   push:
-    branches: [main, stores, watch]
+    branches: [SaymonGym]
     paths:
       - 'frontend/**'
       - '.github/workflows/ios.yml'
@@ -34,7 +35,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read
       pull-requests: read
     outputs:
       run: ${{ steps.decide.outputs.run }}
@@ -82,6 +82,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -379,6 +381,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -456,6 +460,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26

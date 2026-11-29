@@ -12,6 +12,10 @@
 import { appendFileSync, readFileSync } from 'node:fs'
 
 const tag = process.argv[2]
+if (tag && !/^v\d+\.\d+\.\d+$/.test(tag)) {
+  console.error('::error::Expected a stable release tag in the form vX.Y.Z')
+  process.exit(1)
+}
 const want = tag ? tag.replace(/^v/, '') : null
 const read = (p) => { try { return readFileSync(p, 'utf8') } catch { return '' } }
 const found = {

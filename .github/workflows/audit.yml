@@ -17,10 +17,16 @@ on:
   workflow_dispatch:
   # A change to the audit itself is tried out before it waits a week for its first run.
   pull_request:
-    paths: ['.github/workflows/audit.yml', 'scripts/ci/deps-audit.mjs']
+    branches: [SaymonGym]
+    paths: &audit-paths
+      - '.github/workflows/audit.yml'
+      - 'scripts/ci/deps-audit.mjs'
+      - 'frontend/package-lock.json'
+      - 'api/package-lock.json'
+      - 'mcp/package-lock.json'
   push:
-    branches: ['ci-*']
-    paths: ['.github/workflows/audit.yml', 'scripts/ci/deps-audit.mjs']
+    branches: [SaymonGym]
+    paths: *audit-paths
 
 permissions:
   contents: read

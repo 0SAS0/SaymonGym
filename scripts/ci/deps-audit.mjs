@@ -10,9 +10,13 @@ import { appendFileSync } from 'node:fs'
 
 const dirs = process.argv.slice(2)
 const audit = (dir, omitDev) => {
+  const args = ['audit', '--json', ...(omitDev ? ['--omit=dev'] : [])]
   let out
   try {
-    out = execFileSync('npm', ['audit', '--json', ...(omitDev ? ['--omit=dev'] : [])], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    const options = { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+    out = process.platform === 'win32'
+      ? execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'npm', ...args], options)
+      : execFileSync('npm', args, options)
   } catch (e) {
     out = e.stdout // npm audit exits 1 when it finds anything
   }
@@ -22,9 +26,15 @@ const SEV = ['critical', 'high', 'moderate', 'low', 'info']
 const lines = ['### Dependency audit', '', '| Package dir | Shipped: critical / high / moderate / low | Dev only: critical / high / moderate / low |', '|---|---|---|']
 const details = []
 let fail = false
+let unavailable = false
 for (const dir of dirs) {
   const prod = audit(dir, true)
   const all = audit(dir, false)
+  if (!prod?.metadata?.vulnerabilities || !all?.metadata?.vulnerabilities) {
+    lines.push(`| ${dir} | audit unavailable | audit unavailable |`)
+    unavailable = true
+    continue
+  }
   const count = (r) => SEV.slice(0, 4).map((s) => r?.metadata?.vulnerabilities?.[s] ?? '?').join(' / ')
   const devOnly = {}
   for (const s of SEV) devOnly[s] = (all?.metadata?.vulnerabilities?.[s] || 0) - (prod?.metadata?.vulnerabilities?.[s] || 0)
@@ -37,7 +47,9 @@ for (const dir of dirs) {
     if (shipped && (v.severity === 'high' || v.severity === 'critical')) fail = true
   }
 }
-const md = [...lines, '', details.length ? details.join('\n') : 'No known advisories.', ''].join('\n')
+const md = [...lines, '', details.length ? details.join('\n') : unavailable ? 'Audit results are incomplete.' : 'No known advisories.', ''].join('\n')
 console.log(md)
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n')
-if (fail) { console.log('::error::a shipped dependency has a high or critical advisory'); process.exit(1) }
+if (fail) console.log('::error::a shipped dependency has a high or critical advisory')
+if (unavailable) console.log('::error::the dependency audit did not return valid results for all packages')
+if (fail || unavailable) process.exit(1)

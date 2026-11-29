@@ -10,30 +10,10 @@ name: Publish Docker images
 # to follow main here, and a release run overwrote it as well, so thirteen releases
 # published at once left it pointing at whichever finished last.) Re-running the
 # workflow by hand on a `vX.Y.Z` ref republishes exactly that version's tags.
-on:
-  push:
-    branches: [main]
-    # A docs, website or workflow-only change ships the same images: 181 edge
-    # builds in three months, many of them for a README line. Anything that ends up in an image
-    # still builds (api/, web/, frontend/, catalogue media through the web build).
-    paths-ignore:
-      - '*.md'
-      - 'docs/**'
-      - 'website/**'
-      # (a change to this workflow alone: run it by hand)
-      - '.github/**'
-      - 'helm/**'
-      - 'kubernetes/**'
-      - 'contrib/**'
-      - 'frontend/ios/**'
-      - 'frontend/android/**'
-  release:
-    types: [published]
-  workflow_dispatch:
+# Retained for reference. SaymonGym image tests run in test.yml.
+on: workflow_dispatch
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 
 # A newer push to main makes an unfinished `edge` build pointless; a release build is never
 # cancelled (each release has its own group).
@@ -43,6 +23,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.repository == 'DuarteSantos8/openGym'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
