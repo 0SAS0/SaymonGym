@@ -43,8 +43,12 @@ const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => {
 async function choose(host, which = 'capture') {
   const input = which === 'capture' ? host.querySelector('input[type="file"][capture]') : host.querySelector('input[type="file"]:not([capture])')
   Object.defineProperty(input, 'files', { value: [new File(['x'], 'VID_0001.MOV', { type: 'video/quicktime' })], configurable: true })
-  act(() => { input.dispatchEvent(new Event('change', { bubbles: true })) })
-  await settle()
+  const ingest = h.ingest
+  const calls = ingest.mock.calls.length
+  await act(async () => {
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await vi.waitFor(() => expect(ingest).toHaveBeenCalledTimes(calls + 1))
+  })
 }
 const active = () => ({ id: 'live', d: '2026-10-28', start: 1, name: 'Legs', entries: [{ id: '0043', target: { sets: 2, reps: 5 }, sets: [{ w: 100, r: 5, done: true }, { w: 100, r: 5, done: false }] }] })
 
