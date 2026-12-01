@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { PAGES, PAGE_IDS, ROOT_GROUPS, SEARCH, pageVisible, onRoot, searchSettings, pageTrail, fold } from './settings-pages.js'
 import { t } from '../lib/i18n-core.js'
+import { adventOpenable } from '../lib/advent.js'
+import { activeSeason } from '../lib/seasonal.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -80,6 +82,12 @@ afterEach(() => {
 const mount = (page = null, find = null, via = null) => act(() => root.render(<Settings page={page} find={find} via={via} />))
 const rowTitled = title => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === title)
 const titles = () => [...host.querySelectorAll('.lrow .lrow-t')].map(e => e.textContent)
+const typeSearch = value => act(() => {
+  const input = host.querySelector('.sp-search input')
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+  set.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+})
 // A page that reads something first (the passkeys from the server, the gyms from the phone) until
 // it has: on a busy machine one tick is not always enough.
 const settle = async () => {
@@ -225,19 +233,64 @@ describe('the root', () => {
 
   it('searches every setting and a hit goes to its page with the row to flash', () => {
     mount()
-    const input = host.querySelector('.sp-search input')
-    const type = v => act(() => {
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
-      set.call(input, v)
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    type('haptic')
+    typeSearch('haptic')
     expect(titles()).toEqual(['Vibrate'])
     expect(host.querySelector('.lrow .lrow-s').textContent).toBe('Timer alerts')
     act(() => rowTitled('Vibrate').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/alerts', { state: { find: 'Vibrate' } }])
-    type('zzzz')
+    typeSearch('zzzz')
     expect(host.querySelector('.sp-empty').textContent).toBe('No setting matches “zzzz”.')
+  })
+})
+
+describe('Advent calendar in settings search', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
+  afterEach(() => vi.useRealTimers())
+
+  it.each([1, 31])('links to the visible calendar on December %i', day => {
+    vi.setSystemTime(new Date(2026, 11, day, 0, 1))
+    mount()
+    typeSearch('Advent calendar')
+    expect(titles()[0]).toBe('Advent calendar')
+    act(() => rowTitled('Advent calendar').click())
+    expect(mocks.navs.at(-1)).toEqual(['/settings/themes', { state: { find: 'Advent calendar' } }])
+    mount('themes')
+    expect(rowTitled('Advent calendar')).toBeTruthy()
+  })
+
+  it.each([
+    ['November 30', new Date(2026, 10, 30, 23, 59)],
+    ['January 1', new Date(2027, 0, 1, 0, 1)],
+  ])('hides Christmas search results on %s', (_, date) => {
+    vi.setSystemTime(date)
+    mocks.S.seasonal = { christmas: 'on' }
+    mount()
+    for (const query of ['Advent calendar', 'Christmas', 'Festive colors']) {
+      typeSearch(query)
+      expect(titles(), query).toEqual([])
+    }
+    mount('themes')
+    expect(rowTitled('Advent calendar')).toBeUndefined()
+  })
+
+  it('hides the Advent result when Christmas is off, while keeping its settings searchable', () => {
+    vi.setSystemTime(new Date(2026, 11, 1, 0, 1))
+    mocks.S.seasonal = { christmas: 'off' }
+    mount()
+    typeSearch('Advent calendar')
+    expect(titles()).not.toContain('Advent calendar')
+    expect(titles()).toContain('Christmas')
+    mount('themes')
+    expect(rowTitled('Advent calendar')).toBeUndefined()
+  })
+
+  it('hides the Advent result when the seasonal module is off', () => {
+    vi.setSystemTime(new Date(2026, 11, 1, 0, 1))
+    mocks.S.modules = { seasonal: false }
+    mount()
+    typeSearch('Advent calendar')
+    expect(titles()).not.toContain('Advent calendar')
+    expect(titles()).not.toContain('Christmas')
   })
 })
 
@@ -276,6 +329,7 @@ describe('the search lands on a row', () => {
     ...guestWeb, user: mocks.user, mobile: mocks.MOBILE, pushOK: !mocks.MOBILE && mocks.push,
     reminderOn: !!mocks.S.reminder?.on, nudge: !!mocks.S.reminder?.nudge, autoBackup: !!mocks.S.autoBackup,
     synced: !!mocks.sync, installTip: !mocks.MOBILE, hasMedia: false, wakeOK: true,
+    adventCalendar: activeSeason(mocks.S) === 'christmas' && adventOpenable(),
   })
   for (const [name, setUp] of Object.entries(scenarios)) it(name, async () => {
     setUp()
