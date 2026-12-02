@@ -29,6 +29,8 @@ beforeEach(() => {
   useStore.setState({ S: clone(DEF), user: null, ready: false })
 })
 afterEach(() => {
+  // End the session before resetting the snapshot so the store clears its pending pushes.
+  useStore.getState().setUser(null)
   vi.useRealTimers()
   localStorage.clear()
   useStore.setState({ S: clone(DEF), user: null, ready: false })
@@ -319,7 +321,7 @@ describe('ordering', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(gets()).toHaveLength(3)
 
-    useStore.setState({ user: null })
+    useStore.getState().setUser(null)
     await vi.advanceTimersByTimeAsync(16000)
     window.dispatchEvent(new Event('focus'))
     await vi.advanceTimersByTimeAsync(10)

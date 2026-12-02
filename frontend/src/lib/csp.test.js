@@ -14,13 +14,12 @@ const directive = name => policy.split(';').map(d => d.trim().split(/\s+/)).find
 
 describe('web Content-Security-Policy', () => {
   it('allows every inline script in index.html by its hash, and nothing inline beyond that', () => {
-    const html = read('frontend/index.html')
+    // The HTML parser normalizes line endings before the browser hashes an inline script.
+    const html = read('frontend/index.html').replace(/\r\n?/g, '\n')
     const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1])
     expect(inline.length).toBeGreaterThan(0)
-    const scripts = directive('script-src')
-    for (const body of inline) expect(scripts).toContain(`'sha256-${createHash('sha256').update(body).digest('base64')}'`)
-    expect(scripts).not.toContain("'unsafe-inline'")
-    expect(scripts).not.toContain("'unsafe-eval'")
+    const hashes = inline.map(body => `'sha256-${createHash('sha256').update(body).digest('base64')}'`)
+    expect(directive('script-src').sort()).toEqual(["'self'", ...hashes].sort())
   })
   it('keeps what the app needs: blob: media, narrow video frames, no embedding or plugins', () => {
     expect(directive('img-src')).toContain('blob:')

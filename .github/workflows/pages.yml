@@ -10,20 +10,10 @@
 # the build by scripts/catalogue/stage-media.mjs, so the demo serves them from its own origin.
 name: Deploy demo to GitHub Pages
 
-on:
-  push:
-    branches: [main]
-    paths:
-      - 'frontend/**'
-      - 'catalogue/**'
-      - 'scripts/catalogue/**'
-      - '.github/workflows/pages.yml'
-  workflow_dispatch:
+# Retained for reference. This fork does not deploy the upstream demo.
+on: workflow_dispatch
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
@@ -31,6 +21,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.repository == 'DuarteSantos8/openGym'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -54,6 +45,7 @@ jobs:
           path: frontend/dist
 
   deploy:
+    if: github.repository == 'DuarteSantos8/openGym'
     needs: build
     runs-on: ubuntu-latest
     environment:

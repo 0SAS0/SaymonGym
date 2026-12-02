@@ -3,12 +3,10 @@
 # contributor who signed there is never asked again on their next pull request.
 name: CLA (issue)
 
-on:
-  issue_comment:
-    types: [created]
+# Retained for reference. SaymonGym does not collect upstream CLA signatures.
+on: workflow_dispatch
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: cla-signatures
@@ -16,7 +14,7 @@ concurrency:
 
 jobs:
   record:
-    if: github.event.issue.number == 554 && !github.event.issue.pull_request
+    if: github.repository == 'DuarteSantos8/openGym'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
